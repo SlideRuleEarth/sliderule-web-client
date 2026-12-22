@@ -192,13 +192,11 @@ onMounted(async () => {
   const startTime = performance.now()
   const defaultsStore = useSlideruleDefaults()
 
-  // The server rejects anonymous requests, so anything fetched before login completes has to be redone
   const authStore = useAuthStore()
   const sysConfigStore = useSysConfigStore()
   watch(
     () => authStore.authToken,
-    async (token) => {
-      if (token) await defaultsStore.fetchDefaults()
+    async () => {
       await sysConfigStore.fetchServerVersionInfo()
       await sysConfigStore.fetchCurrentNodes()
     }

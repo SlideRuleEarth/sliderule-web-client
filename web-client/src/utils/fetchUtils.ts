@@ -31,6 +31,11 @@ function validateClusterDomain(cluster: string, domain: string): void {
   }
 }
 
+export function getClusterBaseUrl(cluster: string, domain: string): string {
+  validateClusterDomain(cluster, domain)
+  return `https://${cluster}.${domain}`
+}
+
 /**
  * Options for provisioner API fetch requests.
  */
@@ -263,8 +268,7 @@ export async function fetchServerVersionInfo(
   cluster: string,
   domain: string
 ): Promise<ServerVersionResult> {
-  validateClusterDomain(cluster, domain)
-  const url = `https://${cluster}.${domain}/source/version`
+  const url = `${getClusterBaseUrl(cluster, domain)}/source/version`
   try {
     const response = await authenticatedFetch(url)
     if (!response.ok) throw new Error(`HTTP error: ${response.status}`)
@@ -303,8 +307,7 @@ export async function fetchCurrentNodes(
   cluster: string,
   domain: string
 ): Promise<CurrentNodesResult> {
-  validateClusterDomain(cluster, domain)
-  const url = `https://${cluster}.${domain}/discovery/status`
+  const url = `${getClusterBaseUrl(cluster, domain)}/discovery/status`
   try {
     const response = await authenticatedFetch(url)
 

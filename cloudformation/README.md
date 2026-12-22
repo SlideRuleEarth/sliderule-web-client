@@ -89,8 +89,8 @@ Commit both files.
 Two strings are load-bearing, because the client's workers and WASM load only
 if the response headers are exactly right:
 
-- the `ContentSecurityPolicy` value in `SecurityHeadersPolicy` — one long line,
-  copied verbatim, including its repeated hosts and doubled spaces;
+- the `ContentSecurityPolicy` value in `SecurityHeadersPolicy` — one long line;
+  `connect-src` includes the `sliderule-public` S3 endpoint for ATL06 statistics;
 - the `FunctionCode` of `ApexRedirectFunction`.
 
 Both sit inside `!Sub`, so every `${…}` in them is a substitution. Today those
@@ -128,6 +128,9 @@ the AWS account (`check-account`). Every target that deletes a stack also demand
 `deploy` / `destroy` are aliases of `stack-deploy` / `stack-destroy`.
 `deploy-client-to-<env>` is `stack-deploy` then `stack-upload`;
 `destroy-client-<env>` is `stack-destroy`.
+
+Changes to the security-headers policy require `stack-deploy`; uploading client
+assets alone does not update CloudFront's response headers.
 
 **What cannot be overridden:** `STACK_NAME`, `STACK_BUCKET`, `STACK_REGION`
 (`us-east-1`) and `EXPECTED_AWS_ACCOUNT_ID` are locked in the Makefile. A stray

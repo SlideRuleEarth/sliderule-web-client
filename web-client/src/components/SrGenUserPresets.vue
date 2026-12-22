@@ -224,9 +224,14 @@ watch(
 
 <template>
   <div class="sr-radio-box-container" id="sr-radio-box-container-gen">
-    <p v-if="!defaultsStore.fetched" class="sr-radio-box-note">
+    <p v-if="!defaultsStore.fetched" class="sr-radio-box-note" role="status">
       <i class="pi pi-lock" aria-hidden="true"></i>
-      {{ authStore.authToken ? 'Loading product settings...' : 'Log in to choose a product.' }}
+      <template v-if="!authStore.authToken">Log in to choose a product.</template>
+      <template v-else-if="defaultsStore.error">
+        Failed to load product settings: {{ defaultsStore.error.message }}
+        <button type="button" @click="defaultsStore.fetchDefaults()">Retry</button>
+      </template>
+      <template v-else>Loading product settings...</template>
     </p>
     <div
       v-for="box in boxes"

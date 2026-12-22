@@ -321,7 +321,7 @@ run: ## Run the web client locally for development
 	echo "VITE_BANNER_COLOR=$$VITE_BANNER_COLOR" && \
 	npm run dev
 
-preview: build ## Preview the web client production build locally for development 
+preview: build ## Preview the web client production build locally for development
 	cd web-client && npm run preview
 
 # =========================
@@ -688,7 +688,7 @@ help: ## That's me!
 	@printf "\033[37m%-30s\033[0m %s\n" "#----target--------------------description------------------------------------------------"
 	@grep -E '^[a-zA-Z_-].+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
 	@echo BUILD_ENV: $(BUILD_ENV)
-	@echo DOMAIN: $(DOMAIN)	
+	@echo DOMAIN: $(DOMAIN)
 	@echo DOMAIN_APEX: $(DOMAIN_APEX)
 	@echo S3_BUCKET: $(S3_BUCKET)
 	@echo STACK_NAME: $(STACK_NAME)
