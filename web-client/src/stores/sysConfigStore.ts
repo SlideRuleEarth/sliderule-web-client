@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { getBaseDomain } from '@/utils/domainUtils'
 import {
   fetchServerVersionInfo as fetchVersionUtil,
   fetchCurrentNodes as fetchNodesUtil
@@ -10,7 +11,7 @@ type CanConnectStatus = 'unknown' | 'yes' | 'no'
 export const useSysConfigStore = defineStore(
   'sysConfig',
   () => {
-    const domain = ref('slideruleearth.io')
+    const domain = computed(() => getBaseDomain())
     const subdomain = ref('sliderule')
     const desired_nodes = ref(1)
     const time_to_live = ref(720) // minutes
@@ -62,7 +63,6 @@ export const useSysConfigStore = defineStore(
 
     async function resetToPublicDomain(): Promise<void> {
       // Set values directly (don't use $reset due to persistence plugin restoring old values)
-      domain.value = 'slideruleearth.io'
       subdomain.value = 'sliderule'
       desired_nodes.value = 1
       time_to_live.value = 720
@@ -93,7 +93,7 @@ export const useSysConfigStore = defineStore(
   {
     persist: {
       storage: localStorage,
-      pick: ['domain', 'subdomain', 'desired_nodes', 'time_to_live']
+      pick: ['subdomain', 'desired_nodes', 'time_to_live']
     }
   }
 )
