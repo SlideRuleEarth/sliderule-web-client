@@ -267,6 +267,7 @@ export const useAuthStore = defineStore('auth', {
      */
     async initiateLogin(provider?: AuthProvider) {
       try {
+        if (this.authStatus === 'authenticating') return
         if (provider) {
           this.provider = provider
         }
