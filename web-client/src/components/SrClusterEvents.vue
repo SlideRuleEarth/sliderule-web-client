@@ -8,7 +8,7 @@ import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Drawer from 'primevue/drawer'
 import { type StackEvent } from '@/utils/fetchUtils'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useClusterEventsStore } from '@/stores/clusterEventsStore'
 import { useClusterSelectionStore } from '@/stores/clusterSelectionStore'
 import SrJsonDisplayDialog from '@/components/SrJsonDisplayDialog.vue'
@@ -32,13 +32,13 @@ const emit = defineEmits<{
   (_e: 'error', _message: string): void
 }>()
 
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
 const clusterEventsStore = useClusterEventsStore()
 const clusterSelectionStore = useClusterSelectionStore()
 
 // Authorization checks
-const canAccessMemberFeatures = computed(() => githubAuthStore.canAccessMemberFeatures)
-const isOwner = computed(() => githubAuthStore.isOrgOwner)
+const canAccessMemberFeatures = computed(() => authStore.canAccessMemberFeatures)
+const isOwner = computed(() => authStore.isOrgOwner)
 
 // Cluster selector state - use shared store
 const selectedCluster = computed({

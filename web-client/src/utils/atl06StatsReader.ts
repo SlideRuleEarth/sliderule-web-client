@@ -1,7 +1,7 @@
 import { AwsClient } from 'aws4fetch'
 import { parquetMetadataAsync, parquetRead, type AsyncBuffer, type DecodedArray } from 'hyparquet'
 import { fetchS3AccessCredentials } from '@/utils/fetchUtils'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useS3CredentialsStore } from '@/stores/s3CredentialsStore'
 import { cellIdToFaceIJ } from '@/utils/s2CellGrid'
 import { createLogger } from '@/utils/logger'
@@ -10,7 +10,7 @@ const logger = createLogger('Atl06StatsReader')
 
 const BUCKET_URL = 'https://sliderule-public.s3.us-west-2.amazonaws.com'
 const REGION = 'us-west-2'
-const PREFIX = 'atl06tv4/stats/'
+const PREFIX = 'atl06tv5/stats/'
 const FILE_PATTERN = /^ATL06S_S([0-9A-F]{16})\.parquet$/
 
 // ATL06S_S<level N cell>.parquet holds statistics for the level N + 7 cells inside it; files exist up to level 7
@@ -45,12 +45,12 @@ let listingPromise: Promise<Map<string, number> | null> | null = null
 
 /** True when there is a way to get S3 credentials: logged in, or credentials pasted in Settings. */
 export function hasStatsCredentials(): boolean {
-  return useGitHubAuthStore().authToken !== null || useS3CredentialsStore().hasCredentials
+  return useAuthStore().authToken !== null || useS3CredentialsStore().hasCredentials
 }
 
 // identifies the credentials in effect so a login, logout, or new paste replaces the cached client
 function credentialSource(): string {
-  const token = useGitHubAuthStore().authToken
+  const token = useAuthStore().authToken
   if (token) return `login:${token}`
   const pasted = useS3CredentialsStore()
   return pasted.hasCredentials ? `pasted:${pasted.accessKeyId}:${pasted.sessionToken}` : 'none'
@@ -71,7 +71,7 @@ function pastedClient(): AwsClient | null {
 
 async function createAwsClient(source: string): Promise<AwsClient> {
   let error = 'Log in or enter S3 credentials in Settings'
-  if (useGitHubAuthStore().authToken) {
+  if (useAuthStore().authToken) {
     const result = await fetchS3AccessCredentials()
     if (result.success && result.data) {
       const c = result.data

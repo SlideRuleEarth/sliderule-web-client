@@ -5,10 +5,10 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { useToast } from 'primevue/usetoast'
 import { useS3CredentialsStore } from '@/stores/s3CredentialsStore'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 
 const s3CredentialsStore = useS3CredentialsStore()
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
 const toast = useToast()
 
 const accessKeyId = ref('')
@@ -16,7 +16,7 @@ const secretAccessKey = ref('')
 const sessionToken = ref('')
 const showSecrets = ref(false)
 
-const isLoggedIn = computed(() => githubAuthStore.authToken !== null)
+const isLoggedIn = computed(() => authStore.authToken !== null)
 const canSave = computed(
   () => accessKeyId.value.trim() !== '' && secretAccessKey.value.trim() !== ''
 )

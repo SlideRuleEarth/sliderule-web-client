@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import AutoComplete from 'primevue/autocomplete'
 import Select from 'primevue/select'
 import Button from 'primevue/button'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useSysConfigStore } from '@/stores/sysConfigStore'
 import { useClusterSelectionStore } from '@/stores/clusterSelectionStore'
 import { storeToRefs } from 'pinia'
@@ -12,7 +12,7 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
 const sysConfigStore = useSysConfigStore()
 const clusterSelectionStore = useClusterSelectionStore()
 
@@ -45,7 +45,7 @@ const subDomainOptions = computed(() => {
 
 // Available domain options - testsliderule.org only for org owners
 const domainOptions = computed(() => {
-  if (githubAuthStore.isOwner) {
+  if (authStore.isOwner) {
     return ['testsliderule.org', 'slideruleearth.io']
   }
   return ['slideruleearth.io']

@@ -56,7 +56,7 @@ import SrStatsColumnSelect from './SrStatsColumnSelect.vue'
 import { computeS2GridLines } from '@/utils/s2CellGrid'
 import { useAtl06StatsOverlay } from '@/composables/useAtl06StatsOverlay'
 import { hasStatsCredentials } from '@/utils/atl06StatsReader'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useS3CredentialsStore } from '@/stores/s3CredentialsStore'
 import MultiLineString from 'ol/geom/MultiLineString.js'
 import type { EventsKey } from 'ol/events.js'
@@ -234,7 +234,7 @@ const s2CellsLayer = new VectorLayer({
   })
 })
 const statsOverlay = useAtl06StatsOverlay()
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
 const s3CredentialsStore = useS3CredentialsStore()
 
 function refreshS2Cells() {
@@ -1679,7 +1679,7 @@ watch(showS2Cells, refreshS2Cells)
 watch(() => mapStore.s2StatsColumn, refreshS2Cells)
 watch(
   () => [
-    githubAuthStore.authToken,
+    authStore.authToken,
     s3CredentialsStore.accessKeyId,
     s3CredentialsStore.secretAccessKey,
     s3CredentialsStore.sessionToken

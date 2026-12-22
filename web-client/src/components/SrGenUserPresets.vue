@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { useReqParamsStore } from '@/stores/reqParamsStore'
 import { useSlideruleDefaults } from '@/stores/defaultsStore'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { onMounted } from 'vue'
 import { createLogger } from '@/utils/logger'
 
@@ -10,7 +10,7 @@ const logger = createLogger('SrGenUserPresets')
 
 const reqParameterStore = useReqParamsStore()
 const defaultsStore = useSlideruleDefaults()
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
 const selectedBox = ref<number | null>(null)
 
 // Function to sync selectedBox with current API from store
@@ -226,9 +226,7 @@ watch(
   <div class="sr-radio-box-container" id="sr-radio-box-container-gen">
     <p v-if="!defaultsStore.fetched" class="sr-radio-box-note">
       <i class="pi pi-lock" aria-hidden="true"></i>
-      {{
-        githubAuthStore.authToken ? 'Loading product settings...' : 'Log in to choose a product.'
-      }}
+      {{ authStore.authToken ? 'Loading product settings...' : 'Log in to choose a product.' }}
     </p>
     <div
       v-for="box in boxes"

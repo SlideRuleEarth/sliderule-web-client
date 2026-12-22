@@ -19,7 +19,7 @@ import {
   getGeoMetadataFromFile
 } from '@/utils/SrDuckDbUtils'
 import { findSrViewKey } from '@/composables/SrViews'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import router from '@/router/index.js'
 import { useAtlChartFilterStore } from '@/stores/atlChartFilterStore'
 import { useChartStore } from '@/stores/chartStore'
@@ -389,9 +389,9 @@ async function runFetchToFileWorker(srReqRec: SrRequestRecord): Promise<void> {
           requestsStore.setSvrMsg('')
         }
       }
-      // Get auth token from GitHub OAuth
-      const githubAuthStore = useGitHubAuthStore()
-      const accessToken = githubAuthStore.authToken ?? ''
+      // Get SlideRule auth token
+      const authStore = useAuthStore()
+      const accessToken = authStore.authToken ?? ''
 
       const cmd = {
         type: 'run',

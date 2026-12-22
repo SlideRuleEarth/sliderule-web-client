@@ -15,7 +15,7 @@ import DOMPurify from 'dompurify'
 import SrBuildDate from '@/components/SrBuildDate.vue'
 import SrUserAgent from '@/components/SrUserAgent.vue'
 import SrClearCache from '@/components/SrClearCache.vue'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useSysConfigStore } from '@/stores/sysConfigStore'
 import {
   fetchServerVersionInfo,
@@ -66,7 +66,7 @@ interface ProvisionerStatus {
 
 const modelValue = defineModel<boolean>({ default: false })
 
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
 const sysConfigStore = useSysConfigStore()
 
 const activeTab = ref('version')
@@ -86,7 +86,7 @@ const discoveryError = ref<string | null>(null)
 const provisionerStatusError = ref<string | null>(null)
 const testReportError = ref<string | null>(null)
 
-const canAccessMemberFeatures = computed(() => githubAuthStore.canAccessMemberFeatures)
+const canAccessMemberFeatures = computed(() => authStore.canAccessMemberFeatures)
 
 const testReport = computed(() => testReportData.value as TestReport | null)
 

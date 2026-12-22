@@ -4,15 +4,31 @@ import { generateCodeVerifier, generateCodeChallenge } from '@/utils/pkceUtils'
 import { getProvisionerBaseUrl } from '@/utils/domainUtils'
 import { getASMetadata, clearASMetadataCache } from '@/utils/oauthDiscovery'
 
-const logger = createLogger('GitHubAuthStore')
+const logger = createLogger('AuthStore')
 
 type AuthStatus = 'unknown' | 'authenticating' | 'authenticated' | 'not_authenticated' | 'error'
+
+// Identity providers supported by the SlideRule authenticator
+export type AuthProvider = 'github' | 'edl'
+
+export const AUTH_PROVIDERS: { id: AuthProvider; label: string; icon: string }[] = [
+  { id: 'github', label: 'GitHub', icon: 'pi pi-github' },
+  { id: 'edl', label: 'NASA Earthdata Login', icon: 'pi pi-globe' }
+]
+
+/**
+ * Client redirect URI for a provider; the authenticator returns to it after the
+ * provider's own callback, and it must match the URI registered for the client.
+ */
+function getRedirectUri(provider: AuthProvider): string {
+  return `${window.location.origin}/auth/${provider}/callback`
+}
 
 // Token expiration hours - must match JWT_EXPIRATION_HOURS in Lambda handler
 const TOKEN_EXPIRATION_HOURS = 12
 const AUTH_VALIDITY_MS = TOKEN_EXPIRATION_HOURS * 60 * 60 * 1000
 
-export const useGitHubAuthStore = defineStore('githubAuth', {
+export const useAuthStore = defineStore('auth', {
   state: () => ({
     authStatus: 'unknown' as AuthStatus,
     isOrgMember: false,
@@ -32,8 +48,11 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
     tokenIssuedAt: null as number | null, // Unix timestamp
     tokenExpiresAtTimestamp: null as number | null, // Unix timestamp
     tokenIssuer: null as string | null,
-    // OAuth 2.1 Dynamic Client Registration
+    // Identity provider selected by the user; kept until the user logs out
+    provider: null as AuthProvider | null,
+    // OAuth 2.1 Dynamic Client Registration (registered for a single provider)
     clientId: null as string | null,
+    clientProvider: null as AuthProvider | null,
     // Flag to indicate user just completed authentication (not persisted)
     justAuthenticated: false
   }),
@@ -58,7 +77,9 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
       'tokenIssuedAt',
       'tokenExpiresAtTimestamp',
       'tokenIssuer',
-      'clientId'
+      'provider',
+      'clientId',
+      'clientProvider'
     ]
   },
   getters: {
@@ -143,7 +164,7 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
      */
     generateState(): string {
       const state = crypto.randomUUID()
-      sessionStorage.setItem('github_oauth_state', state)
+      sessionStorage.setItem('oauth_state', state)
       logger.debug('Generated OAuth state', { state })
       return state
     },
@@ -152,8 +173,8 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
      * Validate the state parameter returned from OAuth callback
      */
     validateState(state: string): boolean {
-      const storedState = sessionStorage.getItem('github_oauth_state')
-      sessionStorage.removeItem('github_oauth_state')
+      const storedState = sessionStorage.getItem('oauth_state')
+      sessionStorage.removeItem('oauth_state')
 
       const isValid = state === storedState
       if (!isValid) {
@@ -164,14 +185,17 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
 
     /**
      * Dynamic Client Registration (RFC 7591).
-     * Registers this web client with the auth server and stores the client_id.
+     * Registers this web client with the auth server for the given identity
+     * provider and stores the client_id. The authenticator records the provider
+     * with the client and uses it for every login made with that client_id.
      */
-    async registerClient(): Promise<string> {
+    async registerClient(provider: AuthProvider): Promise<string> {
       // If a static client_id is configured, use it directly (skips DCR).
       // This is needed for AS servers where DCR has CORS restrictions (e.g. Keycloak).
       const staticClientId = import.meta.env.VITE_OAUTH_CLIENT_ID
       if (staticClientId) {
         this.clientId = staticClientId
+        this.clientProvider = provider
         logger.info('Using static client_id', { clientId: this.clientId })
         return staticClientId
       }
@@ -182,7 +206,7 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
         throw new Error('AS does not support DCR and no VITE_OAUTH_CLIENT_ID configured')
       }
 
-      const redirectUri = window.location.origin + '/auth/github/callback'
+      const redirectUri = getRedirectUri(provider)
       const dcrBody = {
         redirect_uris: [redirectUri],
         client_name: 'SlideRule Web Client',
@@ -190,7 +214,8 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
         response_types: ['code'],
         token_endpoint_auth_method: 'none',
         code_challenge_method: 'S256',
-        scope: 'sliderule:access provisioner:access'
+        scope: 'sliderule:access provisioner:access',
+        provider
       }
 
       // Try standards-compliant JSON POST body first (RFC 7591)
@@ -213,6 +238,7 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
         fallbackUrl.searchParams.set('token_endpoint_auth_method', 'none')
         fallbackUrl.searchParams.set('code_challenge_method', 'S256')
         fallbackUrl.searchParams.set('scope', 'sliderule:access provisioner:access')
+        fallbackUrl.searchParams.set('provider', provider)
         response = await fetch(fallbackUrl.toString(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' }
@@ -230,23 +256,31 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
       }
 
       this.clientId = data.client_id
-      logger.info('Dynamic client registration successful', { clientId: this.clientId })
+      this.clientProvider = provider
+      logger.info('Dynamic client registration successful', { clientId: this.clientId, provider })
       return data.client_id
     },
 
     /**
-     * Initiate the GitHub OAuth 2.1 login flow with PKCE.
+     * Initiate the OAuth 2.1 login flow with PKCE.
+     * Uses the given identity provider, or the one remembered from the last login.
      */
-    async initiateLogin() {
+    async initiateLogin(provider?: AuthProvider) {
       try {
+        if (provider) {
+          this.provider = provider
+        }
+        if (!this.provider) {
+          throw new Error('No login provider selected')
+        }
         this.authStatus = 'authenticating'
 
         // Step 1: Discover AS endpoints
         const metadata = await getASMetadata()
 
-        // Step 2: Dynamic client registration (if not already registered this session)
-        if (!this.clientId) {
-          await this.registerClient()
+        // Step 2: Dynamic client registration (if not already registered for this provider)
+        if (!this.clientId || this.clientProvider !== this.provider) {
+          await this.registerClient(this.provider)
         }
 
         // Step 3: Generate PKCE parameters
@@ -254,26 +288,29 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
         const codeChallenge = await generateCodeChallenge(codeVerifier)
 
         // Store code_verifier in sessionStorage for use after redirect
-        sessionStorage.setItem('github_oauth_code_verifier', codeVerifier)
+        sessionStorage.setItem('oauth_code_verifier', codeVerifier)
 
         // Generate CSRF state
         const state = this.generateState()
 
         // Store current path to return to after authentication
-        sessionStorage.setItem('github_oauth_return_path', window.location.pathname)
+        sessionStorage.setItem('oauth_return_path', window.location.pathname)
         logger.debug('Stored return path', { path: window.location.pathname })
 
         // Step 4: Build authorization URL with OAuth 2.1 params
         const loginUrl = new URL(metadata.authorization_endpoint)
         loginUrl.searchParams.set('response_type', 'code')
         loginUrl.searchParams.set('client_id', this.clientId!)
-        loginUrl.searchParams.set('redirect_uri', window.location.origin + '/auth/github/callback')
+        loginUrl.searchParams.set('redirect_uri', getRedirectUri(this.provider))
         loginUrl.searchParams.set('state', state)
         loginUrl.searchParams.set('scope', 'sliderule:access provisioner:access')
         loginUrl.searchParams.set('code_challenge', codeChallenge)
         loginUrl.searchParams.set('code_challenge_method', 'S256')
 
-        logger.debug('Initiating OAuth with PKCE', { loginUrl: loginUrl.toString() })
+        logger.debug('Initiating OAuth with PKCE', {
+          provider: this.provider,
+          loginUrl: loginUrl.toString()
+        })
 
         // Redirect to authorization endpoint
         window.location.href = loginUrl.toString()
@@ -321,8 +358,8 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
       }
 
       // Retrieve PKCE code_verifier
-      const codeVerifier = sessionStorage.getItem('github_oauth_code_verifier')
-      sessionStorage.removeItem('github_oauth_code_verifier')
+      const codeVerifier = sessionStorage.getItem('oauth_code_verifier')
+      sessionStorage.removeItem('oauth_code_verifier')
       if (!codeVerifier) {
         this.authStatus = 'error'
         this.lastError = 'Missing PKCE code_verifier - auth flow may have been interrupted'
@@ -330,7 +367,7 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
       }
 
       // Validate client_id is available
-      if (!this.clientId) {
+      if (!this.clientId || !this.clientProvider) {
         this.authStatus = 'error'
         this.lastError = 'Missing client_id - registration may have failed'
         return false
@@ -342,7 +379,7 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
         const tokenParams = {
           grant_type: 'authorization_code',
           code: params.code,
-          redirect_uri: window.location.origin + '/auth/github/callback',
+          redirect_uri: getRedirectUri(this.clientProvider),
           client_id: this.clientId,
           code_verifier: codeVerifier
         }
@@ -402,6 +439,7 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
         this.justAuthenticated = true
 
         logger.info('Token exchange successful', {
+          provider: this.clientProvider,
           username: this.username,
           isOrgMember: this.isOrgMember,
           isOrgOwner: this.isOrgOwner,
@@ -489,9 +527,18 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
     },
 
     /**
-     * Clear authentication state (logout)
+     * Log out: clear authentication state and forget the selected provider
      */
     logout() {
+      this.clearAuth()
+      this.provider = null
+      logger.info('Logged out')
+    },
+
+    /**
+     * Clear authentication state, keeping the selected provider (e.g. on expiry)
+     */
+    clearAuth() {
       this.authStatus = 'not_authenticated'
       this.isOrgMember = false
       this.isOrgOwner = false
@@ -513,8 +560,9 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
       this.tokenIssuer = null
       // Clear OAuth 2.1 state
       this.clientId = null
+      this.clientProvider = null
       clearASMetadataCache()
-      sessionStorage.removeItem('github_oauth_code_verifier')
+      sessionStorage.removeItem('oauth_code_verifier')
       logger.info('Auth cleared')
     },
 
@@ -531,7 +579,7 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
     checkAuthValidity(): boolean {
       if (this.authStatus === 'authenticated' && !this.hasValidAuth) {
         logger.debug('Auth expired, clearing')
-        this.logout()
+        this.clearAuth()
         return false
       }
       return this.hasValidAuth
@@ -548,13 +596,14 @@ export const useGitHubAuthStore = defineStore('githubAuth', {
         this.authStatus = 'not_authenticated'
       } else if (this.authStatus === 'authenticated') {
         if (this.hasValidAuth) {
-          logger.debug('Restored valid GitHub auth from storage', {
+          logger.debug('Restored valid auth from storage', {
+            provider: this.provider,
             username: this.username,
             isOrgMember: this.isOrgMember
           })
         } else {
-          logger.debug('Stored GitHub auth expired, clearing')
-          this.logout()
+          logger.debug('Stored auth expired, clearing')
+          this.clearAuth()
         }
       }
     }

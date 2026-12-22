@@ -28,7 +28,7 @@ import OpenLayersMap, { type Vue3OpenlayersGlobalOptions } from 'vue3-openlayers
 import log from './utils/logger'
 import { initSentinel2LatestYear } from './composables/SrLayers'
 import { useGoogleApiKeyStore } from './stores/googleApiKeyStore'
-import { useGitHubAuthStore } from './stores/githubAuthStore'
+import { useAuthStore } from './stores/authStore'
 
 const SrPreset = definePreset(Lara, {
   semantic: {
@@ -159,9 +159,9 @@ initSentinel2LatestYear().catch((err) => {
   log.warn('Failed to fetch Sentinel-2 latest year', { error: err })
 })
 
-// Validate persisted GitHub auth on startup (clear if expired)
-const githubAuthStore = useGitHubAuthStore()
-githubAuthStore.initializeOnStartup()
+// Validate persisted auth on startup (clear if expired)
+const authStore = useAuthStore()
+authStore.initializeOnStartup()
 
 // Re-validate Google API key session if one exists from a previous session
 const googleApiKeyStore = useGoogleApiKeyStore()

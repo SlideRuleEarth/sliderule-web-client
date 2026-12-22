@@ -4,15 +4,15 @@ import Fieldset from 'primevue/fieldset'
 import Button from 'primevue/button'
 import Textarea from 'primevue/textarea'
 import Badge from 'primevue/badge'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
 
 // Only show to authenticated org members
-const canAccess = computed(() => githubAuthStore.canAccessMemberFeatures)
+const canAccess = computed(() => authStore.canAccessMemberFeatures)
 
 // Current user's token
-const currentToken = computed(() => githubAuthStore.token)
+const currentToken = computed(() => authStore.token)
 
 // Decoded claims from current token
 const currentTokenClaims = computed(() => {
