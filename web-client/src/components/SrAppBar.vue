@@ -8,7 +8,8 @@ import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 import { useSrToastStore } from '@/stores/srToastStore'
 import { useSysConfigStore } from '@/stores/sysConfigStore'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
+import { useAuthDialogStore } from '@/stores/authDialogStore'
 import { useStackStatusStore } from '@/stores/stackStatusStore'
 import { useClusterSelectionStore } from '@/stores/clusterSelectionStore'
 import { useDeployConfigStore } from '@/stores/deployConfigStore'
@@ -26,7 +27,8 @@ const build_env = import.meta.env.VITE_BUILD_ENV
 const banner_text = import.meta.env.VITE_BANNER_TEXT
 const banner_color = import.meta.env.VITE_BANNER_COLOR
 const sysConfigStore = useSysConfigStore()
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
+const authDialogStore = useAuthDialogStore()
 const stackStatusStore = useStackStatusStore()
 const clusterSelectionStore = useClusterSelectionStore()
 const deployConfigStore = useDeployConfigStore()
@@ -46,17 +48,17 @@ const subDomainMenu = ref<InstanceType<typeof Menu> | null>(null)
 const showUserUtilsDialog = ref(false)
 const showTokenUtilsDialog = ref(false)
 
-// GitHub auth computed properties
-const isGitHubAuthenticated = computed(() => {
-  return githubAuthStore.authStatus === 'authenticated' && githubAuthStore.hasValidAuth
+// Auth computed properties
+const isAuthenticated = computed(() => {
+  return authStore.authStatus === 'authenticated' && authStore.hasValidAuth
 })
-const isGitHubAuthenticating = computed(() => githubAuthStore.authStatus === 'authenticating')
-const githubUsername = computed(() => githubAuthStore.username)
-const githubIsMember = computed(() => githubAuthStore.isMember)
-const githubIsOwner = computed(() => githubAuthStore.isOwner)
-// TODO: Re-enable when GitHub login button is restored
-function handleGitHubLogin() {
-  void githubAuthStore.initiateLogin()
+const isAuthenticating = computed(() => authStore.authStatus === 'authenticating')
+const username = computed(() => authStore.username)
+const isMember = computed(() => authStore.isMember)
+const isOwner = computed(() => authStore.isOwner)
+// Opens the provider picker (GitHub or Earthdata Login)
+function handleLogin() {
+  authDialogStore.show()
 }
 
 // The tours walk through the map controls, so they only work on the map views
@@ -147,7 +149,7 @@ const userMenuItems = computed(() => {
   ]
 
   // Add User Info and Token Utils menu items for org members only
-  if (githubIsMember.value || githubIsOwner.value) {
+  if (isMember.value || isOwner.value) {
     items.push({
       label: 'User Info',
       icon: 'pi pi-user',
@@ -280,7 +282,7 @@ const subDomainBadgeLabel = computed(() => {
 })
 
 const subDomainBadgeSeverity = computed(() => {
-  return githubAuthStore.hasValidAuth ? 'info' : 'warn'
+  return authStore.hasValidAuth ? 'info' : 'warn'
 })
 
 const subDomainMenuItems = computed(() => {
@@ -332,7 +334,7 @@ const toggleSubDomainMenu = (event: Event) => {
 }
 
 async function handleLogout() {
-  githubAuthStore.logout()
+  authStore.logout()
   await sysConfigStore.resetToPublicDomain()
   toast.add({
     severity: 'info',
@@ -517,17 +519,17 @@ const mobileMenuItems = computed(() => {
   ]
 
   // Add user menu when authenticated, or login option when not
-  if (isGitHubAuthenticated.value) {
+  if (isAuthenticated.value) {
     items.push({
-      label: githubUsername.value || 'Account',
+      label: username.value || 'Account',
       icon: 'pi pi-user',
       items: userMenuItems.value
     })
   } else {
     items.push({
       label: 'Login',
-      icon: 'pi pi-github',
-      command: handleGitHubLogin
+      icon: 'pi pi-sign-in',
+      command: handleLogin
     })
   }
 
@@ -773,29 +775,29 @@ function hideTooltip() {
         </template>
       </Menu>
       <Button
-        v-if="!isGitHubAuthenticated"
-        icon="pi pi-github"
+        v-if="!isAuthenticated"
+        icon="pi pi-sign-in"
         id="sr-login-button"
         label="Login"
-        title="Login with GitHub to access member features"
+        title="Login with GitHub or NASA Earthdata Login to access member features"
         class="p-button-rounded p-button-text desktop-only"
-        :class="{ 'sr-login-pulse': !isGitHubAuthenticating }"
-        :loading="isGitHubAuthenticating"
-        :disabled="isGitHubAuthenticating"
-        @click="handleGitHubLogin"
+        :class="{ 'sr-login-pulse': !isAuthenticating }"
+        :loading="isAuthenticating"
+        :disabled="isAuthenticating"
+        @click="handleLogin"
       >
       </Button>
       <Button
-        v-if="isGitHubAuthenticated"
+        v-if="isAuthenticated"
         id="sr-user-button"
-        :label="githubUsername || 'Account'"
+        :label="username || 'Account'"
         class="p-button-rounded p-button-text desktop-only sr-user-button"
         @click="toggleUserMenu"
       >
         <template #icon>
           <i class="pi pi-user"></i>
-          <span v-if="githubIsOwner" class="sr-role-badge sr-role-owner">Owner</span>
-          <span v-else-if="githubIsMember" class="sr-role-badge sr-role-member">Member</span>
+          <span v-if="isOwner" class="sr-role-badge sr-role-owner">Owner</span>
+          <span v-else-if="isMember" class="sr-role-badge sr-role-member">Member</span>
         </template>
       </Button>
       <Menu :model="userMenuItems" popup ref="userMenu" />

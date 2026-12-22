@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore, AUTH_PROVIDERS, type AuthProvider } from '@/stores/authStore'
 import { createLogger } from '@/utils/logger'
 import ProgressSpinner from 'primevue/progressspinner'
 import Message from 'primevue/message'
 import Button from 'primevue/button'
 
-const logger = createLogger('GitHubCallbackView')
+const logger = createLogger('AuthCallbackView')
 const route = useRoute()
 const router = useRouter()
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
+
+const providerLabel = computed(
+  () => AUTH_PROVIDERS.find((p) => p.id === route.params.provider)?.label ?? 'login'
+)
 
 const isProcessing = ref(true)
 const errorMessage = ref<string | null>(null)
@@ -25,7 +29,7 @@ onMounted(() => {
 })
 
 async function processCallback() {
-  logger.debug('Processing GitHub OAuth callback', { query: route.query })
+  logger.debug('Processing OAuth callback', { provider: route.params.provider, query: route.query })
 
   // Extract only the params that the OAuth 2.1 flow returns
   const params = {
@@ -42,20 +46,20 @@ async function processCallback() {
   }
 
   // Exchange authorization code for token (async)
-  const success = await githubAuthStore.exchangeCodeForToken(params)
+  const success = await authStore.exchangeCodeForToken(params)
 
   if (success) {
     // Retrieve the stored return path or default to home
-    const returnPath = sessionStorage.getItem('github_oauth_return_path') || '/'
-    sessionStorage.removeItem('github_oauth_return_path')
-    logger.info('GitHub OAuth callback successful, redirecting to', { returnPath })
+    const returnPath = sessionStorage.getItem('oauth_return_path') || '/'
+    sessionStorage.removeItem('oauth_return_path')
+    logger.info('OAuth callback successful, redirecting to', { returnPath })
     // Clean up URL and redirect to stored path
     void router.replace(returnPath)
   } else {
     // Show error and allow user to navigate manually
-    errorMessage.value = githubAuthStore.lastError || 'Authentication failed'
+    errorMessage.value = authStore.lastError || 'Authentication failed'
     isProcessing.value = false
-    logger.error('GitHub OAuth callback failed', { error: errorMessage.value })
+    logger.error('OAuth callback failed', { error: errorMessage.value })
   }
 }
 
@@ -66,15 +70,15 @@ function goToSettings() {
 function tryAgain() {
   errorMessage.value = null
   isProcessing.value = true
-  void githubAuthStore.initiateLogin()
+  void authStore.initiateLogin(authStore.provider ?? (route.params.provider as AuthProvider))
 }
 </script>
 
 <template>
-  <div class="sr-github-callback">
+  <div class="sr-auth-callback">
     <div v-if="isProcessing" class="sr-processing">
       <ProgressSpinner />
-      <p>Processing GitHub authentication...</p>
+      <p>Processing {{ providerLabel }} authentication...</p>
     </div>
 
     <div v-else class="sr-error-container">
@@ -95,7 +99,7 @@ function tryAgain() {
 </template>
 
 <style scoped>
-.sr-github-callback {
+.sr-auth-callback {
   display: flex;
   flex-direction: column;
   align-items: center;

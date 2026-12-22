@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useSysConfigStore } from '@/stores/sysConfigStore'
 
 // Consolidated polling intervals (used by stackStatusStore and clusterEventsStore)
@@ -37,7 +37,7 @@ export const useClusterSelectionStore = defineStore('clusterSelection', () => {
 
   // Centralized list of all available clusters (for all cluster selection menus)
   const allClusters = computed(() => {
-    const githubAuthStore = useGitHubAuthStore()
+    const authStore = useAuthStore()
     const sysConfigStore = useSysConfigStore()
     const clusters = new Set<string>()
 
@@ -47,12 +47,12 @@ export const useClusterSelectionStore = defineStore('clusterSelection', () => {
     }
 
     // Add known clusters (includes public 'sliderule')
-    for (const c of githubAuthStore.knownClusters ?? []) {
+    for (const c of authStore.knownClusters ?? []) {
       clusters.add(c)
     }
 
     // Add deployable clusters (exclude wildcard)
-    for (const c of githubAuthStore.deployableClusters ?? []) {
+    for (const c of authStore.deployableClusters ?? []) {
       if (c !== '*') clusters.add(c)
     }
 
@@ -66,7 +66,7 @@ export const useClusterSelectionStore = defineStore('clusterSelection', () => {
 
   // Centralized list of all subdomains (for Connection interface)
   const allSubdomains = computed(() => {
-    const githubAuthStore = useGitHubAuthStore()
+    const authStore = useAuthStore()
     const sysConfigStore = useSysConfigStore()
     const subdomains = new Set<string>()
 
@@ -76,7 +76,7 @@ export const useClusterSelectionStore = defineStore('clusterSelection', () => {
     }
 
     // Add known clusters as subdomains
-    for (const c of githubAuthStore.knownClusters ?? []) {
+    for (const c of authStore.knownClusters ?? []) {
       subdomains.add(c)
     }
 

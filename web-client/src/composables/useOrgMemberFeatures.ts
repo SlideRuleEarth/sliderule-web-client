@@ -1,47 +1,47 @@
 // src/composables/useOrgMemberFeatures.ts
 import { computed } from 'vue'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 
 /**
- * Composable for checking GitHub organization membership and feature access.
+ * Composable for checking SlideRuleEarth organization membership and feature access.
  * Use this to gate features that should only be available to SlideRuleEarth
  * organization members.
  */
 export function useOrgMemberFeatures() {
-  const githubAuthStore = useGitHubAuthStore()
+  const authStore = useAuthStore()
 
   /**
-   * Whether the user is authenticated with GitHub and the auth is still valid
+   * Whether the user is authenticated and the auth is still valid
    */
-  const isAuthenticated = computed(() => githubAuthStore.hasValidAuth)
+  const isAuthenticated = computed(() => authStore.hasValidAuth)
 
   /**
    * Whether the user is a member of the SlideRuleEarth organization
    */
-  const isMember = computed(() => githubAuthStore.isMember)
+  const isMember = computed(() => authStore.isMember)
 
   /**
    * Whether the user is an owner of the SlideRuleEarth organization
    */
-  const isOwner = computed(() => githubAuthStore.isOwner)
+  const isOwner = computed(() => authStore.isOwner)
 
   /**
    * Whether the user can access member-only features.
    * This requires both valid authentication and organization membership.
    */
-  const canAccessMemberFeatures = computed(() => githubAuthStore.canAccessMemberFeatures)
+  const canAccessMemberFeatures = computed(() => authStore.canAccessMemberFeatures)
 
   /**
-   * The authenticated GitHub username, or null if not authenticated
+   * The authenticated username, or null if not authenticated
    */
-  const username = computed(() => githubAuthStore.username)
+  const username = computed(() => authStore.username)
 
   /**
    * Check and potentially clear expired auth on component mount.
    * Call this in components that depend on auth state.
    */
   function checkAuthValidity(): boolean {
-    return githubAuthStore.checkAuthValidity()
+    return authStore.checkAuthValidity()
   }
 
   return {

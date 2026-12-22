@@ -5,6 +5,7 @@ import AccordionHeader from 'primevue/accordionheader'
 import AccordionContent from 'primevue/accordioncontent'
 import { defineAsyncComponent, ref, computed } from 'vue'
 import { useReqParamsStore } from '@/stores/reqParamsStore'
+import { useSlideruleDefaults } from '@/stores/defaultsStore'
 import { photonProcessingAPIs } from '@/types/SrStaticOptions'
 
 /* eslint-disable @typescript-eslint/promise-function-async */
@@ -36,6 +37,7 @@ interface Props {
   gediSelectedAPI: string
 }
 const reqParamsStore = useReqParamsStore()
+const defaultsStore = useSlideruleDefaults()
 const props = defineProps<Props>()
 const expandedPanels = ref<number[]>([])
 
@@ -107,7 +109,8 @@ const fieldsHeader = computed(() => {
         <AccordionPanel value="1">
           <AccordionHeader>General</AccordionHeader>
           <AccordionContent v-if="isExpanded(1)">
-            <SrGenUserOptions />
+            <SrGenUserOptions v-if="defaultsStore.fetched" />
+            <p v-else>Product settings are unavailable.</p>
           </AccordionContent>
         </AccordionPanel>
         <AccordionPanel value="2" v-if="mission === 'ICESat-2'">
@@ -121,15 +124,15 @@ const fieldsHeader = computed(() => {
           <AccordionContent v-if="isExpanded(3)">
             <SrAtl03Classification />
             <SrAtl08Cnf />
-            <SrYAPC />
+            <SrYAPC v-if="defaultsStore.fetched" />
           </AccordionContent>
         </AccordionPanel>
         <AccordionPanel value="4" v-if="mission === 'ICESat-2' && showExtentsPanel">
           <AccordionHeader>Extents</AccordionHeader>
           <AccordionContent v-if="isExpanded(4)">
-            <SrExtents v-if="isPhotonProcessingAPI" />
+            <SrExtents v-if="isPhotonProcessingAPI && defaultsStore.fetched" />
             <div
-              v-else-if="fixedExtents"
+              v-else-if="!isPhotonProcessingAPI && fixedExtents"
               class="sr-fixed-extents"
               v-tooltip.top="fixedExtentsTooltip"
             >
@@ -146,18 +149,21 @@ const fieldsHeader = computed(() => {
                 <span class="sr-fixed-extents-value">{{ fixedExtents.res }} m</span>
               </div>
             </div>
+            <p v-else-if="isPhotonProcessingAPI">Product settings are unavailable.</p>
           </AccordionContent>
         </AccordionPanel>
         <AccordionPanel value="5" v-if="mission === 'ICESat-2' && showSurfaceElevationPanel">
           <AccordionHeader>Surface Elevation</AccordionHeader>
           <AccordionContent v-if="isExpanded(5)">
-            <SrSurfaceElevation />
+            <SrSurfaceElevation v-if="defaultsStore.fetched" />
+            <p v-else>Product settings are unavailable.</p>
           </AccordionContent>
         </AccordionPanel>
         <AccordionPanel value="6" v-if="mission === 'ICESat-2' && showPhoRealPanel">
           <AccordionHeader>PhoREAL Veg Density Alg</AccordionHeader>
           <AccordionContent v-if="isExpanded(6)">
-            <SrVegDensity />
+            <SrVegDensity v-if="defaultsStore.fetched" />
+            <p v-else>Product settings are unavailable.</p>
           </AccordionContent>
         </AccordionPanel>
         <AccordionPanel

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type {
   CreConfig,
   BathyConfig,
@@ -9,7 +9,9 @@ import type {
   GediConfig
 } from '@/types/slideruleDefaultsInterfaces'
 import { createLogger } from '@/utils/logger'
-import { authenticatedFetch } from '@/utils/fetchUtils'
+import { authenticatedFetch, getClusterBaseUrl } from '@/utils/fetchUtils'
+import { useSysConfigStore } from '@/stores/sysConfigStore'
+import { useAuthStore } from '@/stores/authStore'
 
 const logger = createLogger('DefaultsStore')
 
@@ -27,29 +29,57 @@ export const useSlideruleDefaults = defineStore('slideruleDefaults', () => {
   const loading = ref(false)
   const error = ref<Error | null>(null)
   const fetched = ref(false)
+  const sysConfig = useSysConfigStore()
+  const auth = useAuthStore()
+  let requestGeneration = 0
+  let reloadTimer: ReturnType<typeof setTimeout> | undefined
 
-  // --- 1. ONE-TIME FETCHER ---
   async function fetchDefaults() {
+    clearTimeout(reloadTimer)
+    reloadTimer = undefined
     if (fetched.value || loading.value) return
+    const generation = ++requestGeneration
     loading.value = true
     error.value = null
     try {
-      const res = await authenticatedFetch('https://sliderule.slideruleearth.io/source/defaults')
-      if (!res.ok) throw new Error(`Failed to fetch: ${res.statusText}`)
+      const url = `${getClusterBaseUrl(sysConfig.subdomain, sysConfig.domain)}/source/defaults`
+      const res = await authenticatedFetch(url)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
       if (!json || Object.keys(json).length === 0)
         throw new Error('Fetched defaults are null or empty')
+      if (generation !== requestGeneration) return
       defaults.value = json as SlideRuleDefaults
       fetched.value = true
       logger.debug('Fetched defaults', { defaults: defaults.value })
     } catch (err) {
-      error.value = err as Error
+      if (generation !== requestGeneration) return
+      error.value = err instanceof Error ? err : new Error(String(err))
+      logger.warn('Failed to load product settings', { error: error.value.message })
     } finally {
-      loading.value = false
+      if (generation === requestGeneration) loading.value = false
     }
   }
 
-  // --- 2. SYNCHRONOUS GETTERS ---
+  watch(
+    [() => sysConfig.subdomain, () => sysConfig.domain, () => auth.authToken],
+    ([subdomain, domain, token], [oldSubdomain, oldDomain]) => {
+      requestGeneration++
+      clearTimeout(reloadTimer)
+      defaults.value = null
+      fetched.value = false
+      loading.value = false
+      error.value = null
+      if (!token) return
+      if (subdomain !== oldSubdomain || domain !== oldDomain) {
+        reloadTimer = setTimeout(() => void fetchDefaults(), 500)
+      } else {
+        void fetchDefaults()
+      }
+    },
+    { flush: 'sync' }
+  )
+
   function getNestedDefault<T = unknown>(apiKey: string, nestedPath: string): T | null {
     const validKeys: (keyof SlideRuleDefaults)[] = [
       'core',
@@ -117,7 +147,7 @@ export const useSlideruleDefaults = defineStore('slideruleDefaults', () => {
     error,
     fetched,
     defaults,
-    fetchDefaults, // <-- call ONCE at app startup
+    fetchDefaults,
     getNestedDefault,
     getNestedMissionDefault,
     getDefaults

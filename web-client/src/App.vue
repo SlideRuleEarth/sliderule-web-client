@@ -18,12 +18,13 @@ import SrGoogleApiKeyInput from '@/components/SrGoogleApiKeyInput.vue'
 import introJs from 'intro.js'
 import { useViewportHeight } from '@/composables/useViewportHeight'
 import { useSlideruleDefaults } from '@/stores/defaultsStore'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useSysConfigStore } from '@/stores/sysConfigStore'
 import { createLogger } from '@/utils/logger'
 import { usePrivacyConsentStore } from '@/stores/privacyConsentStore'
 import SrConsentBanner from '@/components/SrConsentBanner.vue'
 import SrMobileWarning from '@/components/SrMobileWarning.vue'
+import SrLoginPickerDialog from '@/components/SrLoginPickerDialog.vue'
 import DOMPurify from 'dompurify'
 
 const logger = createLogger('App')
@@ -191,13 +192,11 @@ onMounted(async () => {
   const startTime = performance.now()
   const defaultsStore = useSlideruleDefaults()
 
-  // The server rejects anonymous requests, so anything fetched before login completes has to be redone
-  const githubAuthStore = useGitHubAuthStore()
+  const authStore = useAuthStore()
   const sysConfigStore = useSysConfigStore()
   watch(
-    () => githubAuthStore.authToken,
-    async (token) => {
-      if (token) await defaultsStore.fetchDefaults()
+    () => authStore.authToken,
+    async () => {
       await sysConfigStore.fetchServerVersionInfo()
       await sysConfigStore.fetchCurrentNodes()
     }
@@ -460,8 +459,8 @@ async function handleLongTourButtonClick() {
   if (srLoginButton instanceof HTMLElement) {
     steps.push({
       element: srLoginButton,
-      intro: `This is the <b>GitHub Login</b> button.<br>
-            Click here to log in with your GitHub account.<br>
+      intro: `This is the <b>Login</b> button.<br>
+            Click here to log in with your GitHub or NASA Earthdata Login account.<br>
             Logging in gives you access to slideruleearth.io member features such as deploying private clusters and managing tokens.<br>
             `
     })
@@ -562,6 +561,7 @@ async function handleLongTourButtonClick() {
     <SrMobileWarning />
 
     <SrServerInfoDialog v-model="showServerVersionDialog" />
+    <SrLoginPickerDialog />
 
     <Dialog
       v-model:visible="showUnsupportedDialog"

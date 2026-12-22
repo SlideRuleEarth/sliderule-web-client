@@ -1,6 +1,6 @@
 import { db } from '@/db/SlideRuleDb'
 import { useSysConfigStore } from '@/stores/sysConfigStore'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useSrToastStore } from '@/stores/srToastStore'
 import { Buffer } from 'buffer/'
 import { createLogger } from '@/utils/logger'
@@ -31,6 +31,11 @@ function validateClusterDomain(cluster: string, domain: string): void {
   }
 }
 
+export function getClusterBaseUrl(cluster: string, domain: string): string {
+  validateClusterDomain(cluster, domain)
+  return `https://${cluster}.${domain}`
+}
+
 /**
  * Options for provisioner API fetch requests.
  */
@@ -52,7 +57,7 @@ interface ProvisionerFetchResult<T> {
 
 /**
  * Make an authenticated request to the provisioner API.
- * Handles GitHub OAuth authentication and 401 retry with backoff.
+ * Handles OAuth authentication and 401 retry with backoff.
  *
  * @param options - Fetch options including URL, body, and context for logging
  * @returns Result with parsed JSON data or error
@@ -62,16 +67,16 @@ async function provisionerFetch<T>(
 ): Promise<ProvisionerFetchResult<T>> {
   const { url, body, context } = options
 
-  // Get GitHub auth token - provisioner only accepts GitHub JWT
-  const githubAuthStore = useGitHubAuthStore()
-  const githubToken = githubAuthStore.authToken
+  // Get SlideRule auth token - provisioner only accepts SlideRule-issued JWTs
+  const authStore = useAuthStore()
+  const authToken = authStore.authToken
 
-  if (!githubToken) {
-    logger.debug(`No GitHub token available for ${context}`, body)
+  if (!authToken) {
+    logger.debug(`No auth token available for ${context}`, body)
     return {
       success: false,
       data: null,
-      error: 'GitHub authentication required'
+      error: 'Authentication required'
     }
   }
 
@@ -80,7 +85,7 @@ async function provisionerFetch<T>(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${githubToken}`
+        Authorization: `Bearer ${authToken}`
       },
       body: JSON.stringify(body)
     })
@@ -126,7 +131,7 @@ async function provisionerFetch<T>(
     } else if (rawError.includes('HTTP error: 401')) {
       // Check if token is expired based on local timestamp
       const currentTimestamp = Math.floor(Date.now() / 1000)
-      const tokenExpiry = githubAuthStore.tokenExpiresAtTimestamp
+      const tokenExpiry = authStore.tokenExpiresAtTimestamp
 
       if (tokenExpiry !== null && currentTimestamp >= tokenExpiry) {
         // Token is actually expired - logout and show message
@@ -136,7 +141,7 @@ async function provisionerFetch<T>(
           'Your authentication token has expired. Please log in again to continue.'
         )
         userMessage = 'Your session has expired. Please log in again.'
-        githubAuthStore.logout()
+        authStore.clearAuth()
       } else {
         // Token still valid locally - likely JWKS latency, don't logout
         // Next polling cycle will retry
@@ -263,8 +268,7 @@ export async function fetchServerVersionInfo(
   cluster: string,
   domain: string
 ): Promise<ServerVersionResult> {
-  validateClusterDomain(cluster, domain)
-  const url = `https://${cluster}.${domain}/source/version`
+  const url = `${getClusterBaseUrl(cluster, domain)}/source/version`
   try {
     const response = await authenticatedFetch(url)
     if (!response.ok) throw new Error(`HTTP error: ${response.status}`)
@@ -303,8 +307,7 @@ export async function fetchCurrentNodes(
   cluster: string,
   domain: string
 ): Promise<CurrentNodesResult> {
-  validateClusterDomain(cluster, domain)
-  const url = `https://${cluster}.${domain}/discovery/status`
+  const url = `${getClusterBaseUrl(cluster, domain)}/discovery/status`
   try {
     const response = await authenticatedFetch(url)
 
@@ -336,7 +339,7 @@ export async function fetchCurrentNodes(
 /**
  * Fetch cluster status from the provisioner API.
  * Returns comprehensive status including CloudFormation state, nodes, version, etc.
- * Requires GitHub OAuth authentication.
+ * Requires OAuth authentication.
  * Includes a single retry with backoff for 401 errors (handles JWKS latency).
  *
  * @param cluster - The cluster name
@@ -352,7 +355,7 @@ export async function fetchClusterStatus(cluster: string): Promise<ClusterStatus
 
 /**
  * Deploy a cluster via the provisioner API.
- * Requires GitHub OAuth authentication.
+ * Requires OAuth authentication.
  * Includes a single retry with backoff for 401 errors (handles JWKS latency).
  *
  * @param options - Deploy options including cluster name, nodes, ttl, and is_public
@@ -393,7 +396,7 @@ export interface DestroyClusterResult {
 
 /**
  * Destroy a cluster via the provisioner API.
- * Requires GitHub OAuth authentication.
+ * Requires OAuth authentication.
  * Includes a single retry with backoff for 401 errors (handles JWKS latency).
  *
  * @param cluster - The cluster name to destroy
@@ -427,7 +430,7 @@ export interface ExtendClusterResult {
 
 /**
  * Extend a cluster's TTL via the provisioner API.
- * Requires GitHub OAuth authentication.
+ * Requires OAuth authentication.
  * Includes a single retry with backoff for 401 errors (handles JWKS latency).
  *
  * @param cluster - The cluster name to extend
@@ -503,7 +506,7 @@ export interface ClusterEventsResult {
 /**
  * Fetch cluster events from the provisioner API.
  * Returns CloudFormation stack events for the cluster.
- * Requires GitHub OAuth authentication.
+ * Requires OAuth authentication.
  * Includes a single retry with backoff for 401 errors (handles JWKS latency).
  *
  * @param cluster - The cluster name
@@ -536,7 +539,7 @@ export interface ProvisionerReportResult {
 
 /**
  * Fetch report from the provisioner API.
- * Requires GitHub OAuth authentication.
+ * Requires OAuth authentication.
  * Includes a single retry with backoff for 401 errors (handles JWKS latency).
  *
  * @returns Report result with response data
@@ -623,7 +626,7 @@ export interface ProvisionerStatusResult {
 
 /**
  * Fetch provisioner status from the provisioner API.
- * Requires GitHub OAuth authentication and org membership.
+ * Requires OAuth authentication and org membership.
  * Includes a single retry with backoff for 401 errors (handles JWKS latency).
  *
  * @param cluster - The cluster name to get status for
@@ -656,7 +659,7 @@ export interface ProvisionerTestReportResult {
 
 /**
  * Fetch test report from the provisioner API.
- * Requires GitHub OAuth authentication and org membership.
+ * Requires OAuth authentication and org membership.
  * Includes a single retry with backoff for 401 errors (handles JWKS latency).
  *
  * @returns Test report result with response data
@@ -670,21 +673,21 @@ export async function fetchProvisionerTestReport(): Promise<ProvisionerTestRepor
 }
 
 /**
- * Wrapper around fetch that adds GitHub OAuth authentication header if available.
+ * Wrapper around fetch that adds OAuth authentication header if available.
  */
 export async function authenticatedFetch(
   url: string,
   options: RequestInit = {}
 ): Promise<Response> {
-  const githubAuthStore = useGitHubAuthStore()
-  const githubToken = githubAuthStore.authToken
+  const authStore = useAuthStore()
+  const authToken = authStore.authToken
 
-  if (githubToken) {
+  if (authToken) {
     options.headers = {
       ...options.headers,
-      Authorization: `Bearer ${githubToken}`
+      Authorization: `Bearer ${authToken}`
     }
-    logger.debug('authenticatedFetch using GitHub OAuth JWT', { url })
+    logger.debug('authenticatedFetch using OAuth JWT', { url })
   } else {
     logger.debug('authenticatedFetch without auth', { url })
   }
@@ -717,7 +720,7 @@ export async function getArrowFetchUrlAndOptions(
   forceAsGeo: boolean = false
 ): Promise<{ url: string; options: RequestInit }> {
   const sysConfigStore = useSysConfigStore()
-  const githubAuthStore = useGitHubAuthStore()
+  const authStore = useAuthStore()
 
   let api = await db.getFunc(reqid)
   if (api === 'atl03x-surface' || api === 'atl03x-phoreal') {
@@ -748,14 +751,14 @@ export async function getArrowFetchUrlAndOptions(
     options.body = body
   }
 
-  // Add Authorization header if GitHub OAuth token available
-  const githubToken = githubAuthStore.authToken
-  if (githubToken) {
+  // Add Authorization header if OAuth token available
+  const authToken = authStore.authToken
+  if (authToken) {
     options.headers = {
       ...options.headers,
-      Authorization: `Bearer ${githubToken}`
+      Authorization: `Bearer ${authToken}`
     }
-    logger.debug('getArrowFetchUrlAndOptions using GitHub OAuth JWT', { url })
+    logger.debug('getArrowFetchUrlAndOptions using OAuth JWT', { url })
   } else {
     logger.debug('getArrowFetchUrlAndOptions without auth', { url })
   }

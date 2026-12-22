@@ -13,10 +13,10 @@ import SrDeployConfig from '@/components/SrDeployConfig.vue'
 import SrClusterStackStatus from '@/components/SrClusterStackStatus.vue'
 import SrClusterEvents from '@/components/SrClusterEvents.vue'
 import SrReport from '@/components/SrReport.vue'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useRoute, useRouter } from 'vue-router'
 
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -24,12 +24,12 @@ const router = useRouter()
 const validTabs = ['report', 'sysconfig', 'deployconfig', 'clusterstatus', 'clusterevents']
 
 // Default tab based on auth: 'report' for owners, 'sysconfig' (Connection) for others
-const activeTab = ref(githubAuthStore.canAccessOwnerFeatures ? 'report' : 'sysconfig')
+const activeTab = ref(authStore.canAccessOwnerFeatures ? 'report' : 'sysconfig')
 
 // Update default tab when auth state becomes known (handles async auth resolution)
 const hasSetInitialTab = ref(false)
 watch(
-  () => githubAuthStore.canAccessOwnerFeatures,
+  () => authStore.canAccessOwnerFeatures,
   (canAccessOwnerFeatures) => {
     if (!hasSetInitialTab.value) {
       activeTab.value = canAccessOwnerFeatures ? 'report' : 'sysconfig'
@@ -45,12 +45,12 @@ watch(
   (tab) => {
     if (typeof tab === 'string' && validTabs.includes(tab)) {
       // Only switch to owner-only tabs if user has access
-      if (tab === 'report' && !githubAuthStore.canAccessOwnerFeatures) {
+      if (tab === 'report' && !authStore.canAccessOwnerFeatures) {
         return
       }
       // Only switch to member tabs if user has access
       const memberTabs = ['deployconfig', 'clusterstatus', 'clusterevents']
-      if (memberTabs.includes(tab) && !githubAuthStore.canAccessMemberFeatures) {
+      if (memberTabs.includes(tab) && !authStore.canAccessMemberFeatures) {
         return
       }
       activeTab.value = tab
@@ -85,19 +85,19 @@ watch(activeTab, (newTab) => {
 
 // Auth state computed properties
 const isAuthenticated = computed(() => {
-  return githubAuthStore.authStatus === 'authenticated' && githubAuthStore.hasValidAuth
+  return authStore.authStatus === 'authenticated' && authStore.hasValidAuth
 })
-const isAuthenticating = computed(() => githubAuthStore.authStatus === 'authenticating')
-const username = computed(() => githubAuthStore.username)
-const isMember = computed(() => githubAuthStore.isMember)
-const isOwner = computed(() => githubAuthStore.isOwner)
-const lastError = computed(() => githubAuthStore.lastError)
-const canAccessMemberFeatures = computed(() => githubAuthStore.canAccessMemberFeatures)
-const canAccessOwnerFeatures = computed(() => githubAuthStore.canAccessOwnerFeatures)
+const isAuthenticating = computed(() => authStore.authStatus === 'authenticating')
+const username = computed(() => authStore.username)
+const isMember = computed(() => authStore.isMember)
+const isOwner = computed(() => authStore.isOwner)
+const lastError = computed(() => authStore.lastError)
+const canAccessMemberFeatures = computed(() => authStore.canAccessMemberFeatures)
+const canAccessOwnerFeatures = computed(() => authStore.canAccessOwnerFeatures)
 
 // Status severity for the message component
 const statusSeverity = computed(() => {
-  if (githubAuthStore.authStatus === 'error') return 'error'
+  if (authStore.authStatus === 'error') return 'error'
   if (!isAuthenticated.value) return 'secondary'
   if (isOwner.value) return 'success'
   if (isMember.value) return 'success'
@@ -106,14 +106,14 @@ const statusSeverity = computed(() => {
 
 // Status message text
 const statusMessage = computed(() => {
-  if (githubAuthStore.authStatus === 'error') {
+  if (authStore.authStatus === 'error') {
     return lastError.value || 'Authentication failed'
   }
   if (isAuthenticating.value) {
-    return 'Authenticating with GitHub...'
+    return 'Authenticating...'
   }
   if (!isAuthenticated.value) {
-    return 'Not logged in to GitHub'
+    return 'Not logged in'
   }
   if (isOwner.value) {
     return `Logged in as ${username.value} - Organization Owner`

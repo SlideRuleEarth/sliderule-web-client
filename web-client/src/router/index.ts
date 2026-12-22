@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useReqParamsStore } from '@/stores/reqParamsStore'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { createLogger } from '@/utils/logger'
 
 const logger = createLogger('router')
@@ -62,9 +62,9 @@ const router = createRouter({
       props: true
     },
     {
-      path: '/auth/github/callback',
-      name: 'github-callback',
-      component: () => import('@/views/GitHubCallbackView.vue')
+      path: '/auth/:provider(github|edl)/callback',
+      name: 'auth-callback',
+      component: () => import('@/views/AuthCallbackView.vue')
     },
     {
       path: '/helpermap',
@@ -91,8 +91,8 @@ const router = createRouter({
 })
 router.beforeEach((to) => {
   if (to.meta.requiresAuth) {
-    const githubAuthStore = useGitHubAuthStore()
-    if (!githubAuthStore.hasValidAuth) {
+    const authStore = useAuthStore()
+    if (!authStore.hasValidAuth) {
       return { name: 'landing' }
     }
   }

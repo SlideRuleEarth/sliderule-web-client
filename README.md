@@ -81,6 +81,9 @@ from the Makefile (`make stack-deploy DOMAIN_APEX=<apex>`); see
 [`cloudformation/README.md`](cloudformation/README.md) for the template, the
 `stack-*` / `bucket-*` targets and how an environment is created or destroyed.
 Content deploys (`make live-update-<env>`) never touch the stack.
+The Server page fixes the server domain to the client hostname's environment
+(`testsliderule.org` or `slideruleearth.io`); local and unrecognized hosts use
+`slideruleearth.io`. The server subdomain remains selectable.
 
 ### Releasing
 

@@ -105,20 +105,20 @@ export const usePrivacyConsentStore = defineStore('privacyConsent', {
       logger.info('Clearing all user data (preserving science data files)')
 
       // Import stores dynamically to avoid circular dependencies
-      const { useGitHubAuthStore } = await import('@/stores/githubAuthStore')
+      const { useAuthStore } = await import('@/stores/authStore')
       const { useGoogleApiKeyStore } = await import('@/stores/googleApiKeyStore')
       const { useSysConfigStore } = await import('@/stores/sysConfigStore')
       const { useHelpStore } = await import('@/stores/helpStore')
 
       // Clear individual stores
-      const githubAuthStore = useGitHubAuthStore()
+      const authStore = useAuthStore()
       const googleApiKeyStore = useGoogleApiKeyStore()
       const sysConfigStore = useSysConfigStore()
       const helpStore = useHelpStore()
 
       // Logout/clear auth stores
-      if (githubAuthStore.logout) {
-        githubAuthStore.logout()
+      if (authStore.logout) {
+        authStore.logout()
       }
       if (googleApiKeyStore.clearApiKey) {
         googleApiKeyStore.clearApiKey()

@@ -8,7 +8,7 @@ import Button from 'primevue/button'
 import ConfirmDialog from 'primevue/confirmdialog'
 import { useConfirm } from 'primevue/useconfirm'
 import SrClusterStackStatus from '@/components/SrClusterStackStatus.vue'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useDeployConfigStore } from '@/stores/deployConfigStore'
 import { useStackStatusStore } from '@/stores/stackStatusStore'
 import { useClusterSelectionStore } from '@/stores/clusterSelectionStore'
@@ -21,7 +21,7 @@ import { useSrToastStore } from '@/stores/srToastStore'
 
 const logger = createLogger('SrDeployConfig')
 
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
 const deployConfigStore = useDeployConfigStore()
 const stackStatusStore = useStackStatusStore()
 const clusterSelectionStore = useClusterSelectionStore()
@@ -37,19 +37,15 @@ const LARGE_CLUSTER_THRESHOLD = 10
 const { domain, clusterName, desiredVersion, numberOfNodes, ttl, isPublic } =
   storeToRefs(deployConfigStore)
 
-// Max values from GitHub auth token
-const maxNodes = computed(() => githubAuthStore.maxNodes ?? 10)
-const maxTTL = computed(() => githubAuthStore.maxTTL ?? 24 * 60)
+// Max values from auth token
+const maxNodes = computed(() => authStore.maxNodes ?? 10)
+const maxTTL = computed(() => authStore.maxTTL ?? 24 * 60)
 
 // Use deployableClusters directly from the store (exclude "*" wildcard from dropdown)
-const clusterList = computed(() =>
-  (githubAuthStore.deployableClusters || []).filter((c) => c !== '*')
-)
+const clusterList = computed(() => (authStore.deployableClusters || []).filter((c) => c !== '*'))
 
 // Check if deployableClusters contains wildcard "*" to enable editable mode
-const allowCustomCluster = computed(
-  () => githubAuthStore.deployableClusters?.includes('*') ?? false
-)
+const allowCustomCluster = computed(() => authStore.deployableClusters?.includes('*') ?? false)
 
 // Deploy state - defined early so watchers can reference them
 const deploying = ref(false)
@@ -204,7 +200,7 @@ onActivated(() => {
 const domainOptions = ['slideruleearth.io'] //, 'testsliderule.org'] // until support is added by backend
 
 // Only owners can change domain
-const isDomainDisabled = computed(() => !githubAuthStore.isOwner)
+const isDomainDisabled = computed(() => !authStore.isOwner)
 
 async function executeDeploy() {
   deploying.value = true

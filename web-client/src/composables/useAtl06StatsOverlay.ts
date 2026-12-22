@@ -58,7 +58,7 @@ export function statColumnLabel(column: string): string {
 }
 
 /**
- * Raster of one ATL06 stat column (atl06tv4/stats) for the S2 level the grid is drawn at.
+ * Raster of one ATL06 stat column (atl06tv5/stats) for the S2 level the grid is drawn at.
  */
 export function useAtl06StatsOverlay() {
   const layer = new ImageLayer<ImageSource>({ zIndex: 30, opacity: 0.85, visible: false })

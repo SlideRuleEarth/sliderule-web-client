@@ -12,7 +12,8 @@ import SrCustomTooltip from './SrCustomTooltip.vue'
 import SrReqMsgLog from './SrReqMsgLog.vue'
 import { useSrToastStore } from '@/stores/srToastStore'
 import { useServerStateStore } from '@/stores/serverStateStore'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore } from '@/stores/authStore'
+import { useAuthDialogStore } from '@/stores/authDialogStore'
 import { createLogger } from '@/utils/logger'
 
 const logger = createLogger('SrRunControl')
@@ -32,7 +33,8 @@ const srToastStore = useSrToastStore()
 const requestsStore = useRequestsStore()
 const msgLogStore = useReqMsgLogStore()
 const serverStateStore = useServerStateStore()
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
+const authDialogStore = useAuthDialogStore()
 const showLoginRequired = ref(false)
 const tooltipRef = ref()
 const enableRunButton = computed(() => {
@@ -90,7 +92,7 @@ async function toggleRunAbort() {
       buttonLabel: props.buttonLabel
     })
     if (props.includeAdvToggle) {
-      if (!githubAuthStore.checkAuthValidity()) {
+      if (!authStore.checkAuthValidity()) {
         showLoginRequired.value = true
         return
       }
@@ -110,7 +112,7 @@ async function toggleRunAbort() {
 
 function loginFromPrompt() {
   showLoginRequired.value = false
-  void githubAuthStore.initiateLogin()
+  authDialogStore.show()
 }
 </script>
 <template>
@@ -157,22 +159,32 @@ function loginFromPrompt() {
     >
       <p>
         Due to recent changes in traffic patterns on our public services, the use of SlideRule now
-        requires a
-        <a href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub</a> account
-        for user identification. If you do not already have one, you can create a free account at
+        requires either a
+        <a href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub</a> account or
+        a
+        <a href="https://urs.earthdata.nasa.gov" target="_blank" rel="noopener noreferrer"
+          >NASA Earthdata Login</a
+        >
+        account for user identification. If you do not already have one, you can create a free
+        account at
         <a href="https://github.com/signup" target="_blank" rel="noopener noreferrer"
           >https://github.com/signup</a
+        >
+        or
+        <a href="https://urs.earthdata.nasa.gov/users/new" target="_blank" rel="noopener noreferrer"
+          >https://urs.earthdata.nasa.gov/users/new</a
         >.
       </p>
       <p>
-        SlideRule uses GitHub only to verify who you are; it does not need access to your
-        repositories. When you log in, the SlideRule login service
-        (<code>login.slideruleearth.io</code>) verifies your identity with GitHub and issues you a
-        SlideRule access token that is then included in your requests to SlideRule services.
+        SlideRule uses your account only to verify who you are; it does not need access to your
+        repositories or data. When you log in, the SlideRule login service
+        (<code>login.slideruleearth.io</code>) verifies your identity with GitHub or Earthdata Login
+        and issues you a SlideRule access token that is then included in your requests to SlideRule
+        services.
       </p>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="showLoginRequired = false" />
-        <Button label="Login with GitHub" icon="pi pi-github" @click="loginFromPrompt" />
+        <Button label="Login" icon="pi pi-sign-in" @click="loginFromPrompt" />
       </template>
     </Dialog>
   </div>

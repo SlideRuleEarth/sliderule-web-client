@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import AutoComplete from 'primevue/autocomplete'
-import Select from 'primevue/select'
 import Button from 'primevue/button'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
 import { useSysConfigStore } from '@/stores/sysConfigStore'
 import { useClusterSelectionStore } from '@/stores/clusterSelectionStore'
 import { storeToRefs } from 'pinia'
@@ -12,7 +10,6 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 
-const githubAuthStore = useGitHubAuthStore()
 const sysConfigStore = useSysConfigStore()
 const clusterSelectionStore = useClusterSelectionStore()
 
@@ -41,14 +38,6 @@ const subDomainOptions = computed(() => {
   }
   // Fallback for non-authenticated users
   return ['sliderule']
-})
-
-// Available domain options - testsliderule.org only for org owners
-const domainOptions = computed(() => {
-  if (githubAuthStore.isOwner) {
-    return ['testsliderule.org', 'slideruleearth.io']
-  }
-  return ['slideruleearth.io']
 })
 
 // Search/filter functions for autocomplete
@@ -83,23 +72,12 @@ function onSubdomainItemSelect() {
   void refreshStatus()
 }
 
-function onDomainChange() {
-  sysConfigStore.resetStatus()
-  void refreshStatus()
-}
-
 // Disable reset button if already on public cluster
-const isPublicCluster = computed(
-  () => subdomain.value === 'sliderule' && domain.value === 'slideruleearth.io'
-)
+const isPublicCluster = computed(() => subdomain.value === 'sliderule')
 
-// Reset to public subdomain and domain
+// Reset to the public subdomain in the current environment
 function resetToPublicDomain() {
-  sysConfigStore.$reset()
-  // Set defaults: slideruleearth.io and sliderule
-  domain.value = 'slideruleearth.io'
-  subdomain.value = 'sliderule'
-  void refreshStatus()
+  void sysConfigStore.resetToPublicDomain()
 }
 </script>
 
@@ -127,15 +105,7 @@ function resetToPublicDomain() {
       </div>
       <span class="sr-sysconfig-dot">.</span>
       <div class="sr-sysconfig-select-group">
-        <Select
-          id="sysconfig-domain"
-          v-model="domain"
-          :options="domainOptions"
-          placeholder="domain"
-          :disabled="props.disabled"
-          class="sr-sysconfig-domain"
-          @change="onDomainChange"
-        />
+        <span id="sysconfig-domain" class="sr-sysconfig-domain">{{ domain }}</span>
         <span class="sr-sysconfig-hint">domain</span>
       </div>
     </div>
@@ -231,7 +201,8 @@ function resetToPublicDomain() {
 }
 
 .sr-sysconfig-domain {
-  width: 12em;
+  padding-top: 0.5rem;
+  white-space: nowrap;
 }
 
 .sr-sysconfig-field {

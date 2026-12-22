@@ -1,28 +1,31 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Fieldset from 'primevue/fieldset'
-import { useGitHubAuthStore } from '@/stores/githubAuthStore'
+import { useAuthStore, AUTH_PROVIDERS } from '@/stores/authStore'
 
-const githubAuthStore = useGitHubAuthStore()
+const authStore = useAuthStore()
 
 // User info from store state (not decoded from JWT - provided separately by server)
-const username = computed(() => githubAuthStore.username)
-const org = computed(() => githubAuthStore.org)
-const isOrgMember = computed(() => githubAuthStore.isOrgMember)
-const isOrgOwner = computed(() => githubAuthStore.isOrgOwner)
-const orgRoles = computed(() => githubAuthStore.orgRoles)
-const knownClusters = computed(() => githubAuthStore.knownClusters)
-const deployableClusters = computed(() => githubAuthStore.deployableClusters)
+const username = computed(() => authStore.username)
+const providerLabel = computed(
+  () => AUTH_PROVIDERS.find((p) => p.id === authStore.provider)?.label ?? null
+)
+const org = computed(() => authStore.org)
+const isOrgMember = computed(() => authStore.isOrgMember)
+const isOrgOwner = computed(() => authStore.isOrgOwner)
+const orgRoles = computed(() => authStore.orgRoles)
+const knownClusters = computed(() => authStore.knownClusters)
+const deployableClusters = computed(() => authStore.deployableClusters)
 
 // Token metadata from store state (provided separately by server for UX)
-const maxNodes = computed(() => githubAuthStore.maxNodes)
-const maxTTL = computed(() => githubAuthStore.maxTTL)
-const tokenIssuedAt = computed(() => githubAuthStore.tokenIssuedAtDate)
-const tokenExpiresAt = computed(() => githubAuthStore.tokenExpiresAt)
-const tokenIssuer = computed(() => githubAuthStore.tokenIssuer)
+const maxNodes = computed(() => authStore.maxNodes)
+const maxTTL = computed(() => authStore.maxTTL)
+const tokenIssuedAt = computed(() => authStore.tokenIssuedAtDate)
+const tokenExpiresAt = computed(() => authStore.tokenExpiresAt)
+const tokenIssuer = computed(() => authStore.tokenIssuer)
 
 // Show user info when user is authenticated
-const isAuthenticated = computed(() => githubAuthStore.authStatus === 'authenticated')
+const isAuthenticated = computed(() => authStore.authStatus === 'authenticated')
 </script>
 
 <template>
@@ -33,6 +36,10 @@ const isAuthenticated = computed(() => githubAuthStore.authStatus === 'authentic
           <tr>
             <td class="sr-user-label">Username:</td>
             <td class="sr-user-value">{{ username ?? 'N/A' }}</td>
+          </tr>
+          <tr>
+            <td class="sr-user-label">Logged In With:</td>
+            <td class="sr-user-value">{{ providerLabel ?? 'N/A' }}</td>
           </tr>
           <tr>
             <td class="sr-user-label">Organization:</td>
