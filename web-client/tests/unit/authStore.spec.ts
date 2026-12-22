@@ -39,6 +39,12 @@ function jsonResponse(body: unknown, status = 200) {
   })
 }
 
+function stubNavigation() {
+  const location = { origin: window.location.origin, pathname: window.location.pathname, href: '' }
+  vi.stubGlobal('window', { location })
+  return location
+}
+
 describe('authStore providers', () => {
   beforeEach(() => {
     sessionStorage.clear()
@@ -68,19 +74,50 @@ describe('authStore providers', () => {
   )
 
   it('re-registers when the user switches provider', async () => {
+    const location = stubNavigation()
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ client_id: 'id-github' }, 201))
       .mockResolvedValueOnce(jsonResponse({ client_id: 'id-edl' }, 201))
     const authStore = useAuthStore()
 
     await authStore.initiateLogin('github')
-    await authStore.initiateLogin('github')
     expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(authStore.authStatus).toBe('authenticating')
+    await authStore.exchangeCodeForToken({ error: 'access_denied' })
+    expect(authStore.authStatus).toBe('error')
 
     await authStore.initiateLogin('edl')
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(authStore.provider).toBe('edl')
     expect(authStore.clientId).toBe('id-edl')
+    expect(authStore.clientProvider).toBe('edl')
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).provider).toBe('edl')
+    expect(new URL(location.href).searchParams.get('redirect_uri')).toBe(
+      `${location.origin}/auth/edl/callback`
+    )
+  })
+
+  it('ignores another login while the first attempt is in progress', async () => {
+    stubNavigation()
+    let resolveRegistration!: (_response: Response) => void
+    fetchMock.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        resolveRegistration = resolve
+      })
+    )
+    const authStore = useAuthStore()
+
+    const firstLogin = authStore.initiateLogin('github')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await authStore.initiateLogin('edl')
+    expect(authStore.provider).toBe('github')
+    expect(authStore.authStatus).toBe('authenticating')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    resolveRegistration(jsonResponse({ client_id: 'id-github' }, 201))
+    await firstLogin
+    expect(authStore.clientProvider).toBe('github')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('refuses to log in without a provider', async () => {
